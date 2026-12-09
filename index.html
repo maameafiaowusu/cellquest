@@ -1,0 +1,1534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>CellQuest — Interactive VR Bio-Lab Simulation</title>
+<style>
+  :root {
+    --void: #050b18;
+    --cyan: #22d3ee;
+    --teal: #14b8a6;
+    --emerald: #10b981;
+    --amber: #fbbf24;
+    --violet: #a855f7;
+    --rose: #fb7185;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+  }
+
+  * {
+    box-sizing: border-box;
+    font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--text);
+    background:
+      radial-gradient(circle at 18% 15%, rgba(34, 211, 238, 0.18), transparent 42%),
+      radial-gradient(circle at 82% 80%, rgba(168, 85, 247, 0.20), transparent 45%),
+      radial-gradient(circle at 50% 50%, rgba(20, 184, 166, 0.10), transparent 60%),
+      linear-gradient(160deg, #040812 0%, #09152b 52%, #071923 100%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 12px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(34, 211, 238, 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(34, 211, 238, 0.045) 1px, transparent 1px);
+    background-size: 36px 36px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app-shell {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 1050px;
+    background: linear-gradient(145deg, rgba(12, 24, 46, 0.94), rgba(7, 15, 31, 0.97));
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-radius: 30px;
+    padding: 18px;
+    border: 1.5px solid rgba(34, 211, 238, 0.44);
+    box-shadow:
+      0 24px 60px rgba(0, 0, 0, 0.68),
+      0 0 36px rgba(34, 211, 238, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+
+  .shake {
+    animation: shake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+  }
+  @keyframes shake {
+    10%, 90% { transform: translateX(-4px); }
+    20%, 80% { transform: translateX(6px); }
+    30%, 50%, 70% { transform: translateX(-8px); }
+    40%, 60% { transform: translateX(8px); }
+  }
+
+  .particle {
+    position: absolute;
+    font-size: 1.75rem;
+    pointer-events: none;
+    z-index: 95;
+    filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.75));
+    animation: floatUp 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translateY(0) scale(0.75) rotate(0deg); }
+    100% { opacity: 0; transform: translateY(-120px) scale(1.45) rotate(18deg); }
+  }
+
+  /* =========================================================
+     INTRO VIDEO SPLASH OVERLAY
+     ========================================================= */
+  .intro-video-screen {
+    text-align: center;
+    padding: 10px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .video-frame {
+    position: relative;
+    width: 100%;
+    max-width: 780px;
+    border-radius: 22px;
+    overflow: hidden;
+    border: 2px solid rgba(34, 211, 238, 0.55);
+    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.7), 0 0 28px rgba(34, 211, 238, 0.22);
+    background: #030712;
+    margin: 10px 0 16px;
+    aspect-ratio: 16 / 9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .video-frame video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .video-fallback {
+    padding: 24px;
+    text-align: center;
+    color: #cbd5e1;
+  }
+
+  .unmute-pill {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(5, 11, 24, 0.78);
+    border: 1px solid rgba(34, 211, 238, 0.55);
+    color: #67e8f9;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    z-index: 5;
+  }
+
+  .tap-continue-btn {
+    background: linear-gradient(90deg, #06b6d4, #10b981);
+    color: #04101d;
+    border: none;
+    border-radius: 999px;
+    padding: 14px 36px;
+    font-size: 1.12rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 0 26px rgba(34, 211, 238, 0.45);
+    animation: pulseBtn 1.8s infinite ease-in-out;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  @keyframes pulseBtn {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.04); }
+  }
+
+  /* =========================================================
+     LOBBY / START SCREEN
+     ========================================================= */
+  .start-screen {
+    text-align: center;
+    padding: 10px 6px;
+  }
+
+  .vr-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(34, 211, 238, 0.12);
+    border: 1px solid rgba(34, 211, 238, 0.45);
+    color: var(--cyan);
+    padding: 5px 15px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .hero-title {
+    font-size: 2.3rem;
+    margin: 4px 0 8px;
+    background: linear-gradient(90deg, #67e8f9, #a5f3fc, #c084fc, #34d399);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.02em;
+  }
+
+  .hero-sub {
+    font-size: 1rem;
+    color: #cbd5e1;
+    max-width: 710px;
+    margin: 0 auto 14px;
+    line-height: 1.5;
+  }
+
+  .level-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin: 14px auto;
+  }
+
+  @media (max-width: 820px) {
+    .level-cards {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .studio-layout {
+      grid-template-columns: 1fr !important;
+    }
+  }
+
+  @media (max-width: 540px) {
+    .level-cards {
+      grid-template-columns: 1fr;
+    }
+    .hero-title {
+      font-size: 1.85rem;
+    }
+  }
+
+  .level-card {
+    background: linear-gradient(160deg, rgba(17, 34, 64, 0.88), rgba(10, 19, 38, 0.94));
+    border: 1.5px solid rgba(148, 163, 184, 0.25);
+    border-radius: 20px;
+    padding: 14px 12px;
+    cursor: pointer;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    text-align: center;
+  }
+
+  .level-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--cyan);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(34, 211, 238, 0.22);
+  }
+
+  .level-card.completed-card {
+    border-color: rgba(52, 211, 153, 0.65);
+  }
+
+  .level-card h3 {
+    margin: 6px 0 4px;
+    color: #f8fafc;
+    font-size: 1.02rem;
+  }
+
+  .level-card p {
+    margin: 0;
+    font-size: 0.84rem;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  /* =========================================================
+     TOP STUDIO HUD BAR
+     ========================================================= */
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    background: rgba(8, 17, 34, 0.82);
+    padding: 9px 12px;
+    border-radius: 18px;
+    margin-bottom: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+  }
+
+  .stage-tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .stage-tab {
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 999px;
+    padding: 6px 11px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #cbd5e1;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .stage-tab:hover {
+    border-color: var(--cyan);
+    color: #fff;
+  }
+
+  .stage-tab.active {
+    background: linear-gradient(90deg, #06b6d4, #2563eb);
+    border-color: #67e8f9;
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(34, 211, 238, 0.35);
+  }
+
+  .hud-metrics {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .lives-pill {
+    background: rgba(244, 63, 94, 0.15);
+    border: 1.5px solid rgba(251, 113, 133, 0.55);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    letter-spacing: 2px;
+    box-shadow: 0 0 12px rgba(244, 63, 94, 0.18);
+  }
+
+  .score-pill {
+    background: rgba(251, 191, 36, 0.14);
+    border: 1.5px solid rgba(251, 191, 36, 0.55);
+    color: #fde68a;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.88rem;
+  }
+
+  .mission-banner {
+    background: linear-gradient(90deg, rgba(14, 116, 144, 0.24), rgba(88, 28, 135, 0.22));
+    border: 1px solid rgba(34, 211, 238, 0.32);
+    border-radius: 14px;
+    padding: 8px 14px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 0.92rem;
+    color: #e2e8f0;
+  }
+
+  .toast-alert {
+    background: rgba(244, 63, 94, 0.2);
+    border: 1.5px solid #fb7185;
+    color: #fecdd3;
+    border-radius: 14px;
+    padding: 8px 14px;
+    margin-bottom: 10px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-align: center;
+    animation: fadeIn 0.2s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* =========================================================
+     MAIN INTERACTIVE WORKSPACE
+     ========================================================= */
+  .studio-layout {
+    display: grid;
+    grid-template-columns: 1.38fr 1fr;
+    gap: 14px;
+    align-items: stretch;
+  }
+
+  .canvas-panel {
+    background: linear-gradient(180deg, rgba(8, 20, 42, 0.94), rgba(5, 14, 28, 0.97));
+    border: 1.5px solid rgba(34, 211, 238, 0.36);
+    border-radius: 22px;
+    padding: 12px;
+    box-shadow: inset 0 0 28px rgba(34, 211, 238, 0.08);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .canvas-title {
+    font-weight: 700;
+    color: #67e8f9;
+    font-size: 0.94rem;
+    letter-spacing: 0.03em;
+    margin-bottom: 6px;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  .svg-stage {
+    width: 100%;
+    height: auto;
+    max-height: 410px;
+    border-radius: 16px;
+    background: radial-gradient(circle at 50% 45%, #112647 0%, #071122 100%);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.55);
+  }
+
+  .drop-zone {
+    cursor: pointer;
+    transition: transform 0.2s ease;
+  }
+
+  .drop-zone:hover {
+    transform: scale(1.03);
+  }
+
+  .drop-zone-ring {
+    fill: rgba(34, 211, 238, 0.09);
+    stroke: #22d3ee;
+    stroke-width: 2.5;
+    stroke-dasharray: 7 5;
+    filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.35));
+    transition: all 0.22s ease;
+  }
+
+  .drop-zone.highlight .drop-zone-ring {
+    fill: rgba(168, 85, 247, 0.26);
+    stroke: #e879f9;
+    stroke-width: 3.5;
+    filter: drop-shadow(0 0 12px rgba(232, 121, 249, 0.75));
+  }
+
+  .drop-zone.filled .drop-zone-ring {
+    fill: rgba(16, 185, 129, 0.20);
+    stroke: #34d399;
+    stroke-width: 3;
+    stroke-dasharray: none;
+    filter: drop-shadow(0 0 10px rgba(52, 211, 153, 0.55));
+  }
+
+  .drop-zone.wrong-flash .drop-zone-ring {
+    fill: rgba(244, 63, 94, 0.28);
+    stroke: #fb7185;
+    stroke-width: 3.5;
+    filter: drop-shadow(0 0 12px rgba(251, 113, 133, 0.8));
+  }
+
+  /* =========================================================
+     RIGHT: 3D FLIP-CARD COMPONENT DECK (NO SCROLLING NEEDED!)
+     ========================================================= */
+  .tray-panel {
+    background: rgba(10, 21, 41, 0.88);
+    border: 1.5px solid rgba(148, 163, 184, 0.24);
+    border-radius: 22px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+
+  .tray-header {
+    font-weight: 700;
+    font-size: 0.88rem;
+    color: #cbd5e1;
+    margin-bottom: 10px;
+    text-align: center;
+  }
+
+  .pieces-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  /* 3D Flip Container */
+  .flip-card {
+    perspective: 1000px;
+    height: 132px;
+    cursor: grab;
+  }
+
+  .flip-card:active {
+    cursor: grabbing;
+  }
+
+  .flip-card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    transform-style: preserve-3d;
+  }
+
+  /* Flips backward to reveal definition! */
+  .flip-card.flipped .flip-card-inner {
+    transform: rotateY(180deg);
+  }
+
+  .flip-face {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    border-radius: 18px;
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  /* Front of Card: Emoji + Term Name */
+  .flip-front {
+    background: linear-gradient(155deg, rgba(22, 40, 74, 0.94), rgba(12, 23, 44, 0.96));
+    border: 1.5px solid rgba(148, 163, 184, 0.3);
+  }
+
+  .flip-card:hover:not(.placed) .flip-front {
+    border-color: var(--cyan);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4), 0 0 14px rgba(34, 211, 238, 0.24);
+  }
+
+  /* Back of Card: Definition + Ready-to-Place Glow */
+  .flip-back {
+    background: linear-gradient(155deg, rgba(59, 24, 95, 0.95), rgba(17, 24, 54, 0.98));
+    border: 2px solid #f472b6;
+    box-shadow: 0 0 18px rgba(244, 114, 182, 0.38);
+    transform: rotateY(180deg);
+    padding: 8px 9px;
+    justify-content: space-between;
+  }
+
+  .flip-card.selected .flip-front {
+    border-color: #f472b6;
+  }
+
+  .flip-card.placed {
+    opacity: 0.48;
+    cursor: default;
+  }
+
+  .flip-card.placed .flip-front {
+    background: rgba(6, 78, 59, 0.5);
+    border-color: rgba(52, 211, 153, 0.65);
+  }
+
+  .piece-emoji {
+    font-size: 1.9rem;
+    line-height: 1.1;
+    margin-bottom: 4px;
+    filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.25));
+  }
+
+  .piece-name {
+    font-weight: 700;
+    font-size: 0.88rem;
+    color: #f8fafc;
+  }
+
+  .flip-hint {
+    margin-top: 5px;
+    font-size: 0.7rem;
+    background: rgba(34, 211, 238, 0.16);
+    border: 1px solid rgba(34, 211, 238, 0.4);
+    color: #a5f3fc;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+
+  .back-title {
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #fde047;
+    line-height: 1.15;
+  }
+
+  .back-desc {
+    font-size: 0.74rem;
+    color: #f1f5f9;
+    line-height: 1.28;
+    margin: 3px 0;
+  }
+
+  .back-action-tag {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #6ee7b7;
+    background: rgba(16, 185, 129, 0.18);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+
+  /* =========================================================
+     STAGE COMPLETE & GAME OVER BANNERS
+     ========================================================= */
+  .stage-complete-banner {
+    margin-top: 12px;
+    background: linear-gradient(90deg, rgba(16, 185, 129, 0.24), rgba(37, 99, 235, 0.28));
+    border: 1.5px solid #34d399;
+    box-shadow: 0 0 24px rgba(16, 185, 129, 0.25);
+    border-radius: 18px;
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .gameover-overlay {
+    text-align: center;
+    padding: 24px 14px;
+  }
+
+  .action-btn {
+    background: linear-gradient(90deg, #10b981, #06b6d4);
+    color: #04101d;
+    border: none;
+    border-radius: 16px;
+    padding: 11px 22px;
+    font-size: 0.98rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35);
+    transition: transform 0.14s ease, box-shadow 0.14s ease;
+  }
+
+  .action-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(34, 211, 238, 0.45);
+  }
+
+  .secondary-btn {
+    background: rgba(30, 41, 59, 0.9);
+    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    box-shadow: none;
+    font-size: 0.82rem;
+    padding: 6px 12px;
+  }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="app-shell" id="app-shell">
+
+  <!-- =========================================================
+       SCREEN 0: INTRODUCTORY VIDEO SPLASH (Plays Immediately on Open)
+       ========================================================= -->
+  <div id="video-screen" class="intro-video-screen">
+    <div class="vr-badge">🧬 CellQuest • VR Bio-Lab Transmission</div>
+    <h1 class="hero-title" style="margin-bottom: 4px;">Welcome to CellQuest</h1>
+    <p style="color: #94a3b8; font-size: 0.95rem; margin: 0 0 6px;">
+      Watch the mission briefing below, then tap to enter the interactive bio-lab!
+    </p>
+
+    <div class="video-frame" id="video-frame">
+      <button class="unmute-pill" id="unmute-btn" onclick="toggleVideoAudio()">🔊 Tap for Sound</button>
+      <!-- Place your video file in the same GitHub folder as index.html and name it intro.mp4 -->
+      <video id="intro-video" src="intro.mp4" autoplay muted playsinline controls onerror="handleVideoMissing()"></video>
+      <div class="video-fallback hidden" id="video-fallback">
+        <div style="font-size: 3rem; margin-bottom: 8px;">🎬🧬✨</div>
+        <div style="font-weight: 700; color: #67e8f9; font-size: 1.1rem; margin-bottom: 6px;">
+          CellQuest Mission Briefing Ready
+        </div>
+        <div style="font-size: 0.9rem; max-width: 440px; margin: 0 auto;">
+          Upload your video to GitHub as <code style="color: #fde047;">intro.mp4</code> in the main folder, and it will automatically play right here when players open the link!
+        </div>
+      </div>
+    </div>
+
+    <button class="tap-continue-btn" onclick="enterLobby()">
+      👆 Tap to Continue to CellQuest 🚀
+    </button>
+  </div>
+
+  <!-- =========================================================
+       SCREEN 1: CELLQUEST LEVEL SELECT LOBBY (6 STAGES)
+       ========================================================= -->
+  <div id="start-screen" class="start-screen hidden">
+    <div class="vr-badge">🥽 CellQuest • 6 Interactive Bio-Chambers • 3 Lives Per Mission</div>
+    <h1 class="hero-title">CellQuest</h1>
+    <p class="hero-sub">
+      Tap any card to <strong>flip it backward</strong> and inspect what it does, then drag &amp; drop (or tap its glowing slot) in the chamber. Be careful—every wrong placement costs a <strong>❤️ Life</strong>!
+    </p>
+
+    <div class="level-cards" id="level-cards-grid"></div>
+
+    <div style="display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 10px;">
+      <button class="action-btn" style="font-size: 1.06rem; padding: 13px 30px;" onclick="launchStage(0)">
+        Start Level 1 🚀
+      </button>
+      <button class="action-btn secondary-btn" style="font-size: 0.92rem; padding: 12px 20px;" onclick="replayIntroVideo()">
+        🎬 Replay Intro Video
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       SCREEN 2: INTERACTIVE STUDIO GAMEPLAY
+       ========================================================= -->
+  <div id="studio-screen" class="hidden">
+    <div class="top-bar">
+      <div class="stage-tabs" id="stage-tabs"></div>
+      <div class="hud-metrics">
+        <div class="lives-pill" id="lives-label" title="3 Lives per Level">❤️❤️❤️</div>
+        <div class="score-pill" id="stars-label">⚡ Bio-Energy: 0</div>
+        <button class="action-btn secondary-btn" onclick="goHome()">🏠 Levels</button>
+      </div>
+    </div>
+
+    <div class="mission-banner">
+      <div id="mission-text"><strong>Objective:</strong> Tap any card to flip &amp; read its definition, then drag or tap its matching slot!</div>
+      <div style="font-weight: 700; color: #67e8f9;" id="placed-counter">Assembled: 0 / 5</div>
+    </div>
+
+    <div class="toast-alert hidden" id="penalty-toast"></div>
+
+    <div class="studio-layout">
+      <!-- Left: VR Holographic Viewport -->
+      <div class="canvas-panel">
+        <div class="canvas-title" id="canvas-title">Holographic Cell Chamber</div>
+        <div id="svg-host"></div>
+      </div>
+
+      <!-- Right: 3D Flip-Card Component Deck -->
+      <div class="tray-panel">
+        <div class="tray-header">🃏 Tap Card to Flip &amp; Read • Drag or Tap Slot to Place</div>
+        <div class="pieces-grid" id="pieces-grid"></div>
+      </div>
+    </div>
+
+    <!-- Stage Completion Celebration Bar -->
+    <div class="stage-complete-banner hidden" id="stage-complete">
+      <div style="text-align: left;">
+        <div style="font-size: 1.1rem; font-weight: 800; color: #6ee7b7;" id="complete-title">🎉 Level Complete!</div>
+        <div style="font-size: 0.9rem; color: #e2e8f0;" id="complete-sub">Chamber stabilized! Bonus Bio-Energy awarded.</div>
+      </div>
+      <button class="action-btn" id="next-stage-btn" onclick="advanceStage()">Next Level ➡️</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       SCREEN 3: OUT OF LIVES / CHAMBER BREACH OVERLAY
+       ========================================================= -->
+  <div id="gameover-screen" class="gameover-overlay hidden">
+    <div style="font-size: 4rem; margin-bottom: 8px;">💥💔🧬</div>
+    <h1 class="hero-title" style="background: linear-gradient(90deg, #fb7185, #fbbf24); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+      Chamber Destabilized!
+    </h1>
+    <p style="color: #cbd5e1; max-width: 540px; margin: 0 auto 18px; font-size: 1.02rem; line-height: 1.5;" id="gameover-msg">
+      You ran out of lives on this level! Flip each component card to read its function before placing it, and try again.
+    </p>
+    <div style="display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
+      <button class="action-btn" onclick="retryCurrentStage()">🔄 Restart This Level</button>
+      <button class="action-btn secondary-btn" style="padding: 12px 20px; font-size: 0.95rem;" onclick="resetAllAndGoHome()">🏠 Back to Level Select</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let totalStars = 0;
+  let currentStageIndex = 0;
+  let lives = 3;
+  let selectedPieceId = null;
+  let placedSet = new Set();
+  let completedLevels = new Set();
+
+  const STAGES = [
+    {
+      shortName: "Lvl 1: Animal Cell",
+      icon: "🧬🔋📦",
+      title: "Level 1: Build the Animal Cell",
+      cardSummary: "Cell Structure & Function: Place Nucleus, Mitochondrion, Rough ER, Golgi & Lysosome.",
+      mission: "<strong>Objective:</strong> Tap a card to flip &amp; read its job, then drag or tap its matching glowing slot!",
+      canvasTitle: "🧬 Chamber 01 • Animal Cell Core",
+      pieces: [
+        {
+          id: "nucleus",
+          name: "Nucleus",
+          emoji: "🧠",
+          desc: "Stores DNA instructions and controls cell activities from the center."
+        },
+        {
+          id: "mitochondria",
+          name: "Mitochondrion",
+          emoji: "🔋",
+          desc: "Power station with folded inner walls that makes ATP energy."
+        },
+        {
+          id: "rough_er",
+          name: "Rough ER",
+          emoji: "🧵",
+          desc: "Ribosome-dotted tunnels next to the nucleus that build & fold proteins."
+        },
+        {
+          id: "golgi",
+          name: "Golgi Apparatus",
+          emoji: "📦",
+          desc: "Post office stacks that label, pack, and ship proteins in sacs."
+        },
+        {
+          id: "lysosome",
+          name: "Lysosome",
+          emoji: "♻️",
+          desc: "Cleanup sac with enzymes that digests waste and old cell parts."
+        }
+      ],
+      renderSVG: () => `
+        <svg viewBox="0 0 500 370" class="svg-stage">
+          <defs>
+            <radialGradient id="cytoGrad" cx="50%" cy="50%" r="55%">
+              <stop offset="0%" stop-color="#0f2942" />
+              <stop offset="75%" stop-color="#091829" />
+              <stop offset="100%" stop-color="#050d18" />
+            </radialGradient>
+          </defs>
+          <ellipse cx="250" cy="186" rx="230" ry="164" fill="url(#cytoGrad)" stroke="#22d3ee" stroke-width="4" />
+          <text x="250" y="24" text-anchor="middle" font-size="12" font-weight="bold" fill="#67e8f9">PLASMA MEMBRANE BOUNDARY</text>
+
+          <g class="drop-zone" data-target="nucleus" transform="translate(250, 178)">
+            <circle r="44" class="drop-zone-ring" />
+            <text y="-5" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#e0f2fe">DNA Core</text>
+            <text y="11" text-anchor="middle" font-size="10" fill="#7dd3fc">(Center Hub)</text>
+          </g>
+
+          <g class="drop-zone" data-target="rough_er" transform="translate(132, 130)">
+            <rect x="-54" y="-32" width="108" height="64" rx="18" class="drop-zone-ring" />
+            <text y="-4" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#e0f2fe">Ribosome ER</text>
+            <text y="12" text-anchor="middle" font-size="10" fill="#7dd3fc">(Protein Fold)</text>
+          </g>
+
+          <g class="drop-zone" data-target="mitochondria" transform="translate(142, 262)">
+            <ellipse rx="54" ry="30" class="drop-zone-ring" />
+            <text y="-4" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#e0f2fe">Power Core</text>
+            <text y="12" text-anchor="middle" font-size="10" fill="#7dd3fc">(ATP Energy)</text>
+          </g>
+
+          <g class="drop-zone" data-target="golgi" transform="translate(368, 126)">
+            <rect x="-54" y="-32" width="108" height="64" rx="18" class="drop-zone-ring" />
+            <text y="-4" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#e0f2fe">Golgi Hub</text>
+            <text y="12" text-anchor="middle" font-size="10" fill="#7dd3fc">(Pack &amp; Ship)</text>
+          </g>
+
+          <g class="drop-zone" data-target="lysosome" transform="translate(362, 258)">
+            <circle r="37" class="drop-zone-ring" />
+            <text y="-4" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#e0f2fe">Recycle Pod</text>
+            <text y="12" text-anchor="middle" font-size="10" fill="#7dd3fc">(Waste Digest)</text>
+          </g>
+        </svg>
+      `
+    },
+    {
+      shortName: "Lvl 2: Plant Cell",
+      icon: "🌿☀️💧🧱",
+      title: "Level 2: Build the Plant Cell",
+      cardSummary: "Specialized Plant Structures: Cell Wall, Chloroplast, Central Vacuole & Ribosomes.",
+      mission: "<strong>Objective:</strong> Flip each plant organelle card to see its role, then place it into the rigid plant cell!",
+      canvasTitle: "🌿 Chamber 02 • Plant Cell Bio-Dome",
+      pieces: [
+        {
+          id: "cell_wall",
+          name: "Cell Wall",
+          emoji: "🏰",
+          desc: "Rigid outer cellulose armor that gives plant cells a sturdy box shape."
+        },
+        {
+          id: "chloroplast",
+          name: "Chloroplast",
+          emoji: "☀️",
+          desc: "Green solar panel organelle that turns sunlight into glucose sugar."
+        },
+        {
+          id: "vacuole",
+          name: "Central Vacuole",
+          emoji: "💧",
+          desc: "Giant water storage tank that keeps plant leaves firm and upright."
+        },
+        {
+          id: "ribosome",
+          name: "Ribosomes",
+          emoji: "⚙️",
+          desc: "Tiny protein-building machines that read RNA instructions."
+        }
+      ],
+      renderSVG: () => `
+        <svg viewBox="0 0 500 370" class="svg-stage">
+          <!-- Rectangular Plant Cell Outline -->
+          <rect x="28" y="22" width="444" height="326" rx="28" fill="#071e1a" stroke="#34d399" stroke-width="5" />
+          <rect x="42" y="36" width="416" height="298" rx="20" fill="#091d26" stroke="#22d3ee" stroke-width="2" stroke-dasharray="8 5" />
+
+          <!-- Slot 1: Cell Wall (Top Frame Slot) -->
+          <g class="drop-zone" data-target="cell_wall" transform="translate(250, 68)">
+            <rect x="-110" y="-24" width="220" height="48" rx="14" class="drop-zone-ring" />
+            <text y="-2" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#e0f2fe">Outer Cellulose Armor</text>
+            <text y="13" text-anchor="middle" font-size="10" fill="#6ee7b7">(Rigid Support Frame)</text>
+          </g>
+
+          <!-- Slot 2: Central Vacuole (Large Right-Center Tank) -->
+          <g class="drop-zone" data-target="vacuole" transform="translate(335, 205)">
+            <rect x="-85" y="-65" width="170" height="130" rx="28" class="drop-zone-ring" />
+            <text y="-5" text-anchor="middle" font-size="12" font-weight="bold" fill="#e0f2fe">Giant Water Tank</text>
+            <text y="12" text-anchor="middle" font-size="10.5" fill="#7dd3fc">(Turgor Pressure)</text>
+          </g>
+
+          <!-- Slot 3: Chloroplast (Left Solar Pod) -->
+          <g class="drop-zone" data-target="chloroplast" transform="translate(135, 165)">
+            <ellipse rx="62" ry="34" class="drop-zone-ring" />
+            <text y="-4" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#e0f2fe">Solar Collector</text>
+            <text y="12" text-anchor="middle" font-size="10" fill="#6ee7b7">(Photosynthesis)</text>
+          </g>
+
+          <!-- Slot 4: Ribosomes (Bottom Left Dots) -->
+          <g class="drop-zone" data-target="ribosome" transform="translate(135, 265)">
+            <circle r="42" class="drop-zone-ring" />
+            <text y="-4" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#e0f2fe">Protein Dots</text>
+            <text y="12" text-anchor="middle" font-size="10" fill="#7dd3fc">(Amino Assembly)</text>
+          </g>
+        </svg>
+      `
+    },
+    {
+      shortName: "Lvl 3: Membrane Wall",
+      icon: "🧱🛡️🚪💧",
+      title: "Level 3: Assemble the Plasma Membrane",
+      cardSummary: "Cell Membranes: Phospholipid Bilayer, Cholesterol, Channel Protein & Aquaporin.",
+      mission: "<strong>Objective:</strong> Flip each membrane part to inspect its structure, then dock it into the bilayer!",
+      canvasTitle: "🧱 Chamber 03 • Lipid Bilayer Architecture",
+      pieces: [
+        {
+          id: "phospholipid",
+          name: "Phospholipid Bilayer",
+          emoji: "🧱",
+          desc: "Double fat layer: water-loving heads outside, oily tails inside blocking big/charged items."
+        },
+        {
+          id: "cholesterol",
+          name: "Cholesterol",
+          emoji: "🎛️",
+          desc: "Wedges between lipid tails to keep the membrane flexible in hot & cold."
+        },
+        {
+          id: "channel_protein",
+          name: "Channel Protein",
+          emoji: "🚪",
+          desc: "Tunnel spanning the membrane so big sugars like glucose can cross safely."
+        },
+        {
+          id: "aquaporin",
+          name: "Aquaporin",
+          emoji: "💧",
+          desc: "Water-only tunnel spanning the membrane for fast osmosis."
+        }
+      ],
+      renderSVG: () => `
+        <svg viewBox="0 0 500 370" class="svg-stage">
+          <rect x="12" y="10" width="476" height="82" rx="14" fill="rgba(14, 165, 233, 0.14)" stroke="rgba(56, 189, 248, 0.35)" />
+          <text x="250" y="45" text-anchor="middle" font-size="14" font-weight="bold" fill="#7dd3fc">🌊 EXTRACELLULAR FLUID (OUTSIDE)</text>
+          <text x="250" y="66" text-anchor="middle" font-size="11" fill="#94a3b8">Watery environment outside the cell</text>
+
+          <rect x="12" y="278" width="476" height="82" rx="14" fill="rgba(16, 185, 129, 0.14)" stroke="rgba(52, 211, 153, 0.35)" />
+          <text x="250" y="313" text-anchor="middle" font-size="14" font-weight="bold" fill="#6ee7b7">🧬 CYTOPLASM (INSIDE CELL)</text>
+          <text x="250" y="334" text-anchor="middle" font-size="11" fill="#94a3b8">Internal cellular matrix</text>
+
+          <rect x="14" y="104" width="472" height="162" rx="18" fill="rgba(251, 191, 36, 0.08)" stroke="rgba(251, 191, 36, 0.45)" stroke-width="2" />
+
+          <g class="drop-zone" data-target="phospholipid" transform="translate(84, 185)">
+            <rect x="-56" y="-68" width="112" height="136" rx="16" class="drop-zone-ring" />
+            <text y="-7" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#f8fafc">Lipid Sheet</text>
+            <text y="10" text-anchor="middle" font-size="10" fill="#67e8f9">(Heads &amp; Tails)</text>
+          </g>
+
+          <g class="drop-zone" data-target="channel_protein" transform="translate(204, 185)">
+            <rect x="-42" y="-74" width="84" height="148" rx="20" class="drop-zone-ring" />
+            <text y="-7" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#f8fafc">Protein Gate</text>
+            <text y="10" text-anchor="middle" font-size="10" fill="#67e8f9">(Sugar Tunnel)</text>
+          </g>
+
+          <g class="drop-zone" data-target="cholesterol" transform="translate(310, 185)">
+            <circle r="44" class="drop-zone-ring" />
+            <text y="-7" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#f8fafc">Fluid Buffer</text>
+            <text y="10" text-anchor="middle" font-size="10" fill="#67e8f9">(Tail Core)</text>
+          </g>
+
+          <g class="drop-zone" data-target="aquaporin" transform="translate(418, 185)">
+            <rect x="-44" y="-74" width="88" height="148" rx="20" class="drop-zone-ring" />
+            <text y="-7" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#f8fafc">Aquaporin</text>
+            <text y="10" text-anchor="middle" font-size="10" fill="#67e8f9">(H₂O Channel)</text>
+          </g>
+        </svg>
+      `
+    },
+    {
+      shortName: "Lvl 4: Passive vs Active",
+      icon: "🫧🍬💦⚡",
+      title: "Level 4: Sort Membrane Transport",
+      cardSummary: "Transport Pathways: Simple Diffusion, Facilitated Diffusion, Osmosis & Active Transport.",
+      mission: "<strong>Objective:</strong> Flip each molecule card to check how it crosses, then route it into its transport lane!",
+      canvasTitle: "🚦 Chamber 04 • Molecular Transport Matrix",
+      pieces: [
+        {
+          id: "oxygen",
+          name: "Oxygen (O₂)",
+          emoji: "🫧",
+          desc: "Tiny uncharged gas—slips straight through the lipid bilayer by Simple Diffusion."
+        },
+        {
+          id: "glucose",
+          name: "Glucose Sugar",
+          emoji: "🍬",
+          desc: "Large sugar—uses a protein doorway in Facilitated Diffusion (no ATP)."
+        },
+        {
+          id: "water",
+          name: "Water (H₂O)",
+          emoji: "💦",
+          desc: "Moves through aquaporin water channels to balance thirst (Osmosis)."
+        },
+        {
+          id: "sodium",
+          name: "Sodium (Na⁺)",
+          emoji: "⚡",
+          desc: "Pumped uphill from low to high concentration using ATP (Active Transport)."
+        }
+      ],
+      renderSVG: () => `
+        <svg viewBox="0 0 500 370" class="svg-stage">
+          <text x="250" y="28" text-anchor="middle" font-size="13" font-weight="bold" fill="#67e8f9">⬇ MOLECULAR TRANSPORT LANES ACROSS MEMBRANE ⬇</text>
+          <rect x="18" y="136" width="464" height="98" rx="18" fill="rgba(251, 191, 36, 0.14)" stroke="rgba(251, 191, 36, 0.55)" stroke-width="2.5" />
+
+          <g class="drop-zone" data-target="oxygen" transform="translate(80, 185)">
+            <rect x="-48" y="-85" width="96" height="170" rx="18" class="drop-zone-ring" />
+            <text y="-32" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#f8fafc">Simple</text>
+            <text y="-16" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#f8fafc">Diffusion</text>
+            <text y="6" text-anchor="middle" font-size="10" fill="#7dd3fc">Direct lipid</text>
+            <text y="20" text-anchor="middle" font-size="10" fill="#7dd3fc">pass-through</text>
+          </g>
+
+          <g class="drop-zone" data-target="glucose" transform="translate(193, 185)">
+            <rect x="-48" y="-85" width="96" height="170" rx="18" class="drop-zone-ring" />
+            <text y="-32" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#f8fafc">Facilitated</text>
+            <text y="-16" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#f8fafc">Diffusion</text>
+            <text y="6" text-anchor="middle" font-size="10" fill="#7dd3fc">Protein gate</text>
+            <text y="20" text-anchor="middle" font-size="10" fill="#7dd3fc">(No ATP)</text>
+          </g>
+
+          <g class="drop-zone" data-target="water" transform="translate(307, 185)">
+            <rect x="-48" y="-85" width="96" height="170" rx="18" class="drop-zone-ring" />
+            <text y="-24" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#f8fafc">Osmosis</text>
+            <text y="4" text-anchor="middle" font-size="10" fill="#7dd3fc">Water /</text>
+            <text y="18" text-anchor="middle" font-size="10" fill="#7dd3fc">Aquaporin</text>
+          </g>
+
+          <g class="drop-zone" data-target="sodium" transform="translate(420, 185)">
+            <rect x="-48" y="-85" width="96" height="170" rx="18" class="drop-zone-ring" />
+            <text y="-32" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#f8fafc">Active</text>
+            <text y="-16" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#f8fafc">Transport</text>
+            <text y="6" text-anchor="middle" font-size="10" fill="#f472b6">ATP Pump</text>
+            <text y="20" text-anchor="middle" font-size="10" fill="#f472b6">(Uphill)</text>
+          </g>
+
+          <text x="250" y="338" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#6ee7b7">🧬 INTRACELLULAR RECEIVING ZONE</text>
+        </svg>
+      `
+    },
+    {
+      shortName: "Lvl 5: Osmosis Lab",
+      icon: "🧪🌵🎈⚖️",
+      title: "Level 5: Osmosis & Tonicity Challenge",
+      cardSummary: "Water Balance: Match Hypotonic, Isotonic & Hypertonic solutions to how the cell reacts!",
+      mission: "<strong>Objective:</strong> Flip each solution card to see where water moves, then match it to the cell reaction!",
+      canvasTitle: "🧪 Chamber 05 • Osmosis & Water Balance Lab",
+      pieces: [
+        {
+          id: "hypotonic",
+          name: "Hypotonic Solution",
+          emoji: "🎈",
+          desc: "Pure/fresh water outside—water rushes INTO the cell, making it swell up!"
+        },
+        {
+          id: "isotonic",
+          name: "Isotonic Solution",
+          emoji: "⚖️",
+          desc: "Equal water & salt inside and out—water moves equally, keeping cell normal!"
+        },
+        {
+          id: "hypertonic",
+          name: "Hypertonic Solution",
+          emoji: "🌵",
+          desc: "Super salty fluid outside—pulls water OUT of the cell, making it shrink!"
+        }
+      ],
+      renderSVG: () => `
+        <svg viewBox="0 0 500 370" class="svg-stage">
+          <text x="250" y="30" text-anchor="middle" font-size="13.5" font-weight="bold" fill="#67e8f9">💧 MATCH EACH SOLUTION TO ITS EFFECT ON THE CELL 💧</text>
+
+          <!-- Cell 1: Swelling Cell (Hypotonic) -->
+          <g class="drop-zone" data-target="hypotonic" transform="translate(95, 195)">
+            <circle r="68" class="drop-zone-ring" />
+            <text y="-22" text-anchor="middle" font-size="24">🫧</text>
+            <text y="4" text-anchor="middle" font-size="12" font-weight="bold" fill="#f8fafc">Cell Swells!</text>
+            <text y="22" text-anchor="middle" font-size="10" fill="#7dd3fc">Water rushes IN</text>
+          </g>
+
+          <!-- Cell 2: Balanced Cell (Isotonic) -->
+          <g class="drop-zone" data-target="isotonic" transform="translate(250, 195)">
+            <circle r="56" class="drop-zone-ring" />
+            <text y="-18" text-anchor="middle" font-size="24">😊</text>
+            <text y="6" text-anchor="middle" font-size="12" font-weight="bold" fill="#f8fafc">Balanced Cell</text>
+            <text y="22" text-anchor="middle" font-size="10" fill="#6ee7b7">In = Out</text>
+          </g>
+
+          <!-- Cell 3: Shrinking Cell (Hypertonic) -->
+          <g class="drop-zone" data-target="hypertonic" transform="translate(405, 195)">
+            <circle r="48" class="drop-zone-ring" />
+            <text y="-14" text-anchor="middle" font-size="22">🥀</text>
+            <text y="8" text-anchor="middle" font-size="12" font-weight="bold" fill="#f8fafc">Cell Shrinks</text>
+            <text y="23" text-anchor="middle" font-size="10" fill="#fb7185">Water pulled OUT</text>
+          </g>
+        </svg>
+      `
+    },
+    {
+      shortName: "Lvl 6: Bulk Transport",
+      icon: "🫧📤📥🦠",
+      title: "Level 6: Master Boss — Bulk Vesicle Transport",
+      cardSummary: "Final Boss: Endocytosis, Exocytosis, Phagocytosis & ATP Energy Currency.",
+      mission: "<strong>Boss Objective:</strong> Flip each bulk-transport card and lock in all 4 mechanisms without losing your 3 lives!",
+      canvasTitle: "👑 Chamber 06 • Bulk Membrane Vesicle Operations",
+      pieces: [
+        {
+          id: "endocytosis",
+          name: "Endocytosis",
+          emoji: "📥",
+          desc: "Membrane folds INWARD to engulf large nutrients into a bubble vesicle."
+        },
+        {
+          id: "exocytosis",
+          name: "Exocytosis",
+          emoji: "📤",
+          desc: "Vesicle fuses with the membrane to push waste or hormones OUT of the cell."
+        },
+        {
+          id: "phagocytosis",
+          name: "Phagocytosis",
+          emoji: "🦠",
+          desc: "'Cell eating'—white blood cells wrap around and swallow whole bacteria."
+        },
+        {
+          id: "atp_fuel",
+          name: "ATP Energy",
+          emoji: "⚡",
+          desc: "Rechargeable cellular battery that powers pumps and vesicle movement."
+        }
+      ],
+      renderSVG: () => `
+        <svg viewBox="0 0 500 370" class="svg-stage">
+          <text x="250" y="28" text-anchor="middle" font-size="13" font-weight="bold" fill="#fde047">👑 FINAL BOSS CHAMBER • VESICLE &amp; ENERGY SYSTEMS 👑</text>
+
+          <g class="drop-zone" data-target="endocytosis" transform="translate(135, 125)">
+            <rect x="-85" y="-44" width="170" height="88" rx="20" class="drop-zone-ring" />
+            <text y="-6" text-anchor="middle" font-size="12" font-weight="bold" fill="#f8fafc">Engulfing INWARD</text>
+            <text y="12" text-anchor="middle" font-size="10" fill="#7dd3fc">(Forms incoming vesicle)</text>
+          </g>
+
+          <g class="drop-zone" data-target="exocytosis" transform="translate(365, 125)">
+            <rect x="-85" y="-44" width="170" height="88" rx="20" class="drop-zone-ring" />
+            <text y="-6" text-anchor="middle" font-size="12" font-weight="bold" fill="#f8fafc">Shipping OUTWARD</text>
+            <text y="12" text-anchor="middle" font-size="10" fill="#7dd3fc">(Vesicle fuses &amp; releases)</text>
+          </g>
+
+          <g class="drop-zone" data-target="phagocytosis" transform="translate(135, 260)">
+            <rect x="-85" y="-44" width="170" height="88" rx="20" class="drop-zone-ring" />
+            <text y="-6" text-anchor="middle" font-size="12" font-weight="bold" fill="#f8fafc">"Cell Eating"</text>
+            <text y="12" text-anchor="middle" font-size="10" fill="#6ee7b7">(Swallows whole germs)</text>
+          </g>
+
+          <g class="drop-zone" data-target="atp_fuel" transform="translate(365, 260)">
+            <rect x="-85" y="-44" width="170" height="88" rx="20" class="drop-zone-ring" />
+            <text y="-6" text-anchor="middle" font-size="12" font-weight="bold" fill="#f8fafc">Cellular Battery</text>
+            <text y="12" text-anchor="middle" font-size="10" fill="#fde047">(Powers active pumps)</text>
+          </g>
+        </svg>
+      `
+    }
+  ];
+
+  /* =========================================================
+     INTRO VIDEO CONTROLS
+     ========================================================= */
+  function toggleVideoAudio() {
+    const vid = document.getElementById("intro-video");
+    const btn = document.getElementById("unmute-btn");
+    if (!vid) return;
+    vid.muted = !vid.muted;
+    btn.textContent = vid.muted ? "🔊 Tap for Sound" : "🔇 Mute Sound";
+  }
+
+  function handleVideoMissing() {
+    const vid = document.getElementById("intro-video");
+    const btn = document.getElementById("unmute-btn");
+    const fallback = document.getElementById("video-fallback");
+    if (vid) vid.classList.add("hidden");
+    if (btn) btn.classList.add("hidden");
+    if (fallback) fallback.classList.remove("hidden");
+  }
+
+  function enterLobby() {
+    const vid = document.getElementById("intro-video");
+    if (vid) vid.pause();
+    document.getElementById("video-screen").classList.add("hidden");
+    document.getElementById("gameover-screen").classList.add("hidden");
+    document.getElementById("studio-screen").classList.add("hidden");
+    document.getElementById("start-screen").classList.remove("hidden");
+    renderLobbyCards();
+  }
+
+  function replayIntroVideo() {
+    document.getElementById("start-screen").classList.add("hidden");
+    document.getElementById("video-screen").classList.remove("hidden");
+    const vid = document.getElementById("intro-video");
+    if (vid && !vid.classList.contains("hidden")) {
+      vid.currentTime = 0;
+      vid.play().catch(() => {});
+    }
+  }
+
+  function renderLobbyCards() {
+    const grid = document.getElementById("level-cards-grid");
+    grid.innerHTML = "";
+    STAGES.forEach((stage, idx) => {
+      const done = completedLevels.has(idx);
+      const card = document.createElement("div");
+      card.className = "level-card" + (done ? " completed-card" : "");
+      card.onclick = () => launchStage(idx);
+      card.innerHTML = `
+        <div style="font-size: 2.1rem;">${stage.icon}</div>
+        <h3>${stage.title} ${done ? "✅" : ""}</h3>
+        <p>${stage.cardSummary}</p>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  function renderTopTabs() {
+    const tabsHost = document.getElementById("stage-tabs");
+    tabsHost.innerHTML = "";
+    STAGES.forEach((stage, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "stage-tab" + (idx === currentStageIndex ? " active" : "");
+      btn.textContent = stage.shortName + (completedLevels.has(idx) ? " ✓" : "");
+      btn.onclick = () => launchStage(idx);
+      tabsHost.appendChild(btn);
+    });
+  }
+
+  function updateLivesDisplay() {
+    const safeLives = Math.max(0, lives);
+    document.getElementById("lives-label").textContent =
+      "❤️".repeat(safeLives) + "🖤".repeat(3 - safeLives);
+  }
+
+  function spawnParticles(emojis) {
+    const shell = document.getElementById("app-shell");
+    for (let i = 0; i < 12; i++) {
+      const span = document.createElement("span");
+      span.className = "particle";
+      span.textContent = emojis[i % emojis.length];
+      span.style.left = (15 + Math.random() * 70) + "%";
+      span.style.top = (35 + Math.random() * 40) + "%";
+      span.style.animationDelay = (Math.random() * 0.2) + "s";
+      shell.appendChild(span);
+      setTimeout(() => span.remove(), 1250);
+    }
+  }
+
+  function goHome() {
+    document.getElementById("studio-screen").classList.add("hidden");
+    document.getElementById("gameover-screen").classList.add("hidden");
+    document.getElementById("start-screen").classList.remove("hidden");
+    renderLobbyCards();
+  }
+
+  function resetAllAndGoHome() {
+    totalStars = 0;
+    completedLevels.clear();
+    document.getElementById("stars-label").textContent = "⚡ Bio-Energy: 0";
+    goHome();
+  }
+
+  function retryCurrentStage() {
+    launchStage(currentStageIndex);
+  }
+
+  function launchStage(stageIdx) {
+    currentStageIndex = stageIdx;
+    selectedPieceId = null;
+    placedSet = new Set();
+    lives = 3;
+
+    document.getElementById("video-screen").classList.add("hidden");
+    document.getElementById("start-screen").classList.add("hidden");
+    document.getElementById("gameover-screen").classList.add("hidden");
+    document.getElementById("studio-screen").classList.remove("hidden");
+    document.getElementById("stage-complete").classList.add("hidden");
+    document.getElementById("penalty-toast").classList.add("hidden");
+
+    updateLivesDisplay();
+    renderTopTabs();
+
+    const stage = STAGES[stageIdx];
+    document.getElementById("mission-text").innerHTML = stage.mission;
+    document.getElementById("canvas-title").textContent = stage.canvasTitle;
+    document.getElementById("placed-counter").textContent = `Assembled: 0 / ${stage.pieces.length}`;
+    document.getElementById("svg-host").innerHTML = stage.renderSVG();
+
+    // Render 3D Flip-Cards
+    const grid = document.getElementById("pieces-grid");
+    grid.innerHTML = "";
+    stage.pieces.forEach(piece => {
+      const card = document.createElement("div");
+      card.className = "flip-card";
+      card.id = "piece-" + piece.id;
+      card.draggable = true;
+      card.innerHTML = `
+        <div class="flip-card-inner">
+          <div class="flip-face flip-front">
+            <span class="piece-emoji">${piece.emoji}</span>
+            <span class="piece-name">${piece.name}</span>
+            <span class="flip-hint">🔄 Tap to Flip</span>
+          </div>
+          <div class="flip-face flip-back">
+            <div class="back-title">${piece.emoji} ${piece.name}</div>
+            <div class="back-desc">${piece.desc}</div>
+            <div class="back-action-tag">🎯 Drag or Tap Slot</div>
+          </div>
+        </div>
+      `;
+
+      // Tap flips the card backward to reveal its definition & selects it!
+      card.addEventListener("click", () => {
+        if (placedSet.has(piece.id)) return;
+        const wasFlipped = card.classList.contains("flipped");
+
+        // Unflip other unplaced cards so only the active card stays flipped
+        document.querySelectorAll(".flip-card").forEach(c => {
+          if (c !== card) c.classList.remove("flipped", "selected");
+        });
+
+        if (!wasFlipped) {
+          card.classList.add("flipped", "selected");
+          selectedPieceId = piece.id;
+        } else {
+          card.classList.remove("flipped", "selected");
+          selectedPieceId = null;
+        }
+      });
+
+      // Drag support
+      card.addEventListener("dragstart", (e) => {
+        if (placedSet.has(piece.id)) {
+          e.preventDefault();
+          return;
+        }
+        document.querySelectorAll(".flip-card").forEach(c => {
+          if (c !== card) c.classList.remove("flipped", "selected");
+        });
+        card.classList.add("flipped", "selected");
+        selectedPieceId = piece.id;
+        e.dataTransfer.setData("text/plain", piece.id);
+      });
+
+      grid.appendChild(card);
+    });
+
+    // Wire up SVG Drop Zones
+    document.querySelectorAll(".drop-zone").forEach(zone => {
+      const targetId = zone.dataset.target;
+
+      zone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        if (!placedSet.has(targetId)) {
+          zone.classList.add("highlight");
+        }
+      });
+
+      zone.addEventListener("dragleave", () => {
+        zone.classList.remove("highlight");
+      });
+
+      zone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        zone.classList.remove("highlight");
+        const droppedId = e.dataTransfer.getData("text/plain") || selectedPieceId;
+        attemptPlace(droppedId, targetId, zone);
+      });
+
+      zone.addEventListener("click", () => {
+        if (placedSet.has(targetId)) return;
+        if (!selectedPieceId) {
+          showPenaltyToast("👆 Tap any card on the right first to flip it and see its definition!");
+          return;
+        }
+        attemptPlace(selectedPieceId, targetId, zone);
+      });
+    });
+  }
+
+  function showPenaltyToast(msg) {
+    const toast = document.getElementById("penalty-toast");
+    toast.textContent = msg;
+    toast.classList.remove("hidden");
+    clearTimeout(toast._hideTimer);
+    toast._hideTimer = setTimeout(() => {
+      toast.classList.add("hidden");
+    }, 3000);
+  }
+
+  function attemptPlace(pieceId, targetId, zoneEl) {
+    if (!pieceId || placedSet.has(targetId)) return;
+    const stage = STAGES[currentStageIndex];
+    const piece = stage.pieces.find(p => p.id === pieceId);
+    if (!piece) return;
+
+    if (pieceId === targetId) {
+      // Correct placement!
+      placedSet.add(targetId);
+      selectedPieceId = null;
+      totalStars += 50;
+      document.getElementById("stars-label").textContent = `⚡ Bio-Energy: ${totalStars}`;
+      document.getElementById("penalty-toast").classList.add("hidden");
+
+      const cardEl = document.getElementById("piece-" + pieceId);
+      if (cardEl) {
+        cardEl.classList.remove("selected", "flipped");
+        cardEl.classList.add("placed");
+        cardEl.draggable = false;
+        cardEl.querySelector(".flip-hint").textContent = "✅ Placed!";
+      }
+
+      zoneEl.classList.add("filled");
+      zoneEl.innerHTML = `
+        <circle r="38" class="drop-zone-ring" />
+        <text y="2" text-anchor="middle" font-size="30">${piece.emoji}</text>
+        <text y="25" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#6ee7b7">${piece.name}</text>
+      `;
+
+      spawnParticles([piece.emoji, "⚡", "✨"]);
+      document.getElementById("placed-counter").textContent = `Assembled: ${placedSet.size} / ${stage.pieces.length}`;
+
+      if (placedSet.size === stage.pieces.length) {
+        completedLevels.add(currentStageIndex);
+        renderTopTabs();
+        const lifeBonus = lives * 25;
+        totalStars += 100 + lifeBonus;
+        document.getElementById("stars-label").textContent = `⚡ Bio-Energy: ${totalStars}`;
+        spawnParticles(["🎉", "🏆", "🧬", "⚡"]);
+
+        const banner = document.getElementById("stage-complete");
+        banner.classList.remove("hidden");
+        const nextBtn = document.getElementById("next-stage-btn");
+        if (currentStageIndex < STAGES.length - 1) {
+          document.getElementById("complete-title").textContent = `🎉 ${stage.title} Complete!`;
+          document.getElementById("complete-sub").textContent =
+            `+100 Clear Bonus & +${lifeBonus} Life Bonus (${lives} ❤️ remaining)!`;
+          nextBtn.textContent = "Next Level ➡️";
+        } else {
+          document.getElementById("complete-title").textContent = "🏆 All 6 CellQuest Levels Mastered!";
+          document.getElementById("complete-sub").textContent =
+            `Incredible! Final Bio-Energy Score: ${totalStars} ⚡`;
+          nextBtn.textContent = "Play Again from Level 1 🔄";
+        }
+      }
+    } else {
+      // Wrong placement penalty: deduct 1 Life, deduct 25 Bio-Energy, shake screen!
+      lives -= 1;
+      totalStars = Math.max(0, totalStars - 25);
+      updateLivesDisplay();
+      document.getElementById("stars-label").textContent = `⚡ Bio-Energy: ${totalStars}`;
+
+      zoneEl.classList.add("wrong-flash");
+      setTimeout(() => zoneEl.classList.remove("wrong-flash"), 500);
+
+      const shell = document.getElementById("app-shell");
+      shell.classList.remove("shake");
+      void shell.offsetWidth;
+      shell.classList.add("shake");
+
+      if (lives <= 0) {
+        setTimeout(() => {
+          document.getElementById("studio-screen").classList.add("hidden");
+          document.getElementById("gameover-screen").classList.remove("hidden");
+          document.getElementById("gameover-msg").textContent =
+            `You lost all 3 lives on ${stage.title} and your Bio-Energy dropped by 25! Tap any card to flip it and check its definition before placing.`;
+        }, 480);
+      } else {
+        showPenaltyToast(
+          `💔 Wrong Slot for ${piece.name}! (-1 ❤️ Life & -25 ⚡ Energy • ${lives} ${lives === 1 ? "life" : "lives"} left)`
+        );
+      }
+    }
+  }
+
+  function advanceStage() {
+    if (currentStageIndex < STAGES.length - 1) {
+      launchStage(currentStageIndex + 1);
+    } else {
+      launchStage(0);
+    }
+  }
+</script>
+
+</body>
+</html>
